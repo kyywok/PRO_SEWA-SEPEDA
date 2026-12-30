@@ -1,0 +1,1799 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>RentBike Stand — Sistem Penyewaan Sepeda</title>
+  <!-- Google Fonts: Plus Jakarta Sans -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Lucide Icons -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <!-- Chart.js CDN -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['"Plus Jakarta Sans"', 'system-ui', 'sans-serif'],
+          },
+          colors: {
+            brand: {
+              50: '#ecfdf5',
+              100: '#d1fae5',
+              500: '#10b981',
+              600: '#059669',
+              700: '#047857',
+            }
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    body {
+      background-color: #F8FAFC;
+      color: #0F172A;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .tabular-nums {
+      font-variant-numeric: tabular-nums;
+    }
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: #F1F5F9; }
+    ::-webkit-scrollbar-thumb { background: #CBD5E1; border-radius: 9999px; }
+    ::-webkit-scrollbar-thumb:hover { background: #94A3B8; }
+    @keyframes slideInUp {
+      from { transform: translateY(12px); opacity: 0; }
+      to { transform: translateY(0); opacity: 1; }
+    }
+    .toast-enter { animation: slideInUp 0.22s ease-out forwards; }
+
+    /* Print Styles: Thermal receipt vs Admin Report */
+    @media print {
+      body.print-mode-receipt * { visibility: hidden; }
+      body.print-mode-receipt #thermal-receipt-area,
+      body.print-mode-receipt #thermal-receipt-area * { visibility: visible; }
+      body.print-mode-receipt #thermal-receipt-area {
+        position: fixed;
+        left: 0;
+        top: 0;
+        width: 80mm;
+        max-width: 80mm;
+        padding: 12px;
+        margin: 0;
+        background: #ffffff;
+        color: #000000;
+        box-shadow: none !important;
+        border: none !important;
+        font-family: monospace;
+      }
+      body.print-mode-report .no-print { display: none !important; }
+      body.print-mode-report #app-shell { display: block !important; }
+      body.print-mode-report main { margin: 0 !important; padding: 0 !important; max-width: 100% !important; }
+      body.print-mode-report #admin-sidebar { display: none !important; }
+    }
+  </style>
+</head>
+<body class="font-sans antialiased min-h-screen">
+
+  <!-- ================================================================ -->
+  <!-- 1. LOGIN SCREEN (WAJIB LOGIN TERLEBIH DAHULU)                    -->
+  <!-- ================================================================ -->
+  <div id="login-screen" class="min-h-screen flex items-center justify-center p-4 bg-gradient-to-br from-slate-100 via-emerald-50/40 to-slate-100">
+    <div class="w-full max-w-md bg-white rounded-3xl border border-slate-200 shadow-xl overflow-hidden">
+      <div class="bg-brand-600 px-6 py-7 text-center text-white">
+        <div class="w-14 h-14 mx-auto rounded-2xl bg-white/15 flex items-center justify-center mb-3 shadow-inner">
+          <i data-lucide="bike" class="w-8 h-8"></i>
+        </div>
+        <h1 class="text-2xl font-extrabold tracking-tight">RentBike Stand</h1>
+        <p class="text-xs text-emerald-100 mt-1 font-medium">Sistem Operasional Penyewaan Sepeda</p>
+      </div>
+
+      <form onsubmit="handleLogin(event)" class="p-6 space-y-4">
+        <div>
+          <label class="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1.5">Username</label>
+          <div class="relative">
+            <i data-lucide="user" class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2"></i>
+            <input id="login-username" type="text" required placeholder="Masukkan username"
+              class="w-full pl-10 pr-4 py-3 rounded-xl border border-slate-300 text-sm font-medium focus:outline-none focus:border-brand-600 focus:ring-2 focus:ring-brand-500/20">
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1.5">Password</label>
+          <div class="relative">
+            <i data-lucide="lock" class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2"></i>
+            <input id="login-password" type="password" required placeholder="Masukkan password"
+              class="w-full pl-10 pr-11 py-3 rounded-xl border border-slate-300 text-sm font-medium focus:outline-none focus:border-brand-600 focus:ring-2 focus:ring-brand-500/20">
+            <button type="button" onclick="togglePassword()" class="absolute right-3 top-1/2 -translate-y-1/2 p-1 text-slate-400 hover:text-slate-700" aria-label="Lihat password">
+              <i id="eye-icon" data-lucide="eye" class="w-4 h-4"></i>
+            </button>
+          </div>
+        </div>
+
+        <p id="login-error" class="hidden text-xs font-semibold text-red-600 bg-red-50 border border-red-200 rounded-xl px-3 py-2"></p>
+
+        <button type="submit"
+          class="w-full py-3.5 rounded-xl bg-brand-600 hover:bg-brand-700 active:scale-[0.99] text-white font-bold text-sm shadow-sm flex items-center justify-center gap-2 transition-all">
+          <i data-lucide="log-in" class="w-4 h-4"></i>
+          <span>Masuk ke Sistem</span>
+        </button>
+
+        <!-- Akun Demo Cepat -->
+        <div class="pt-4 border-t border-slate-100">
+          <p class="text-[11px] font-bold uppercase tracking-wider text-slate-400 text-center mb-2.5">Akun Demo (Klik untuk isi otomatis)</p>
+          <div class="grid grid-cols-3 gap-2">
+            <button type="button" onclick="fillDemoLogin('kasir','123')"
+              class="p-2.5 rounded-xl border border-slate-200 hover:border-brand-500 hover:bg-emerald-50 text-center transition-all">
+              <span class="block text-xs font-bold text-slate-800">Kasir</span>
+              <span class="block text-[10px] text-slate-500 mt-0.5">kasir / 123</span>
+            </button>
+            <button type="button" onclick="fillDemoLogin('teknisi','123')"
+              class="p-2.5 rounded-xl border border-slate-200 hover:border-brand-500 hover:bg-emerald-50 text-center transition-all">
+              <span class="block text-xs font-bold text-slate-800">Teknisi</span>
+              <span class="block text-[10px] text-slate-500 mt-0.5">teknisi / 123</span>
+            </button>
+            <button type="button" onclick="fillDemoLogin('admin','123')"
+              class="p-2.5 rounded-xl border border-slate-200 hover:border-brand-500 hover:bg-emerald-50 text-center transition-all">
+              <span class="block text-xs font-bold text-slate-800">Admin</span>
+              <span class="block text-[10px] text-slate-500 mt-0.5">admin / 123</span>
+            </button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ================================================================ -->
+  <!-- 2. APPLICATION SHELL (TAMPIL SETELAH LOGIN)                      -->
+  <!-- ================================================================ -->
+  <div id="app-shell" class="hidden min-h-screen flex flex-col">
+    <!-- Top Header -->
+    <header class="no-print bg-white border-b border-slate-200 sticky top-0 z-30">
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-3">
+        <div class="flex items-center gap-3">
+          <div class="w-9 h-9 rounded-xl bg-brand-600 text-white flex items-center justify-center shadow-sm">
+            <i data-lucide="bike" class="w-5 h-5"></i>
+          </div>
+          <div>
+            <h1 class="text-base font-extrabold tracking-tight text-slate-900 leading-none">RentBike Stand</h1>
+            <p id="header-role-subtitle" class="text-[11px] font-semibold text-brand-600 mt-0.5 uppercase tracking-wider">Dashboard Kasir</p>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-3 sm:gap-4">
+          <div class="hidden sm:block text-right">
+            <div id="live-clock" class="text-sm font-bold text-slate-900 tabular-nums leading-none">--:--:--</div>
+            <div id="live-date" class="text-[11px] text-slate-500 mt-0.5">Selasa, 29 Des 2026</div>
+          </div>
+          <div class="h-8 w-px bg-slate-200 hidden sm:block"></div>
+          <div class="flex items-center gap-2.5">
+            <div class="text-right hidden md:block">
+              <div id="header-user-name" class="text-xs font-bold text-slate-900 leading-none">Budi Kasir</div>
+              <div id="header-user-role" class="text-[11px] text-slate-500 capitalize mt-0.5">kasir</div>
+            </div>
+            <button onclick="logout()" class="flex items-center gap-1.5 px-3 py-2 rounded-xl border border-slate-200 hover:bg-red-50 hover:text-red-600 hover:border-red-200 text-xs font-bold text-slate-700 transition-all">
+              <i data-lucide="log-out" class="w-4 h-4"></i>
+              <span>Keluar</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <!-- ============================================================== -->
+    <!-- DASHBOARD KASIR                                                -->
+    <!-- ============================================================== -->
+    <main id="view-kasir" class="hidden flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+      <!-- 4 KPI Cards -->
+      <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+        <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
+          <div class="flex items-center justify-between mb-1.5">
+            <span class="text-[11px] font-bold uppercase tracking-wider text-slate-500">Total Sewa Hari Ini</span>
+            <i data-lucide="ticket" class="w-4 h-4 text-slate-400"></i>
+          </div>
+          <div id="k-kpi-sewa" class="text-2xl sm:text-3xl font-extrabold text-slate-900 tabular-nums">0</div>
+          <p class="text-[11px] text-slate-500 mt-0.5">Tiket aktif & selesai</p>
+        </div>
+        <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
+          <div class="flex items-center justify-between mb-1.5">
+            <span class="text-[11px] font-bold uppercase tracking-wider text-slate-500">Pendapatan Hari Ini</span>
+            <i data-lucide="banknote" class="w-4 h-4 text-brand-600"></i>
+          </div>
+          <div id="k-kpi-rev" class="text-xl sm:text-2xl font-extrabold text-brand-600 tabular-nums">Rp 0</div>
+          <p class="text-[11px] text-slate-500 mt-0.5">Termasuk perpanjangan & denda</p>
+        </div>
+        <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
+          <div class="flex items-center justify-between mb-1.5">
+            <span class="text-[11px] font-bold uppercase tracking-wider text-slate-500">Unit Sedang Disewa</span>
+            <i data-lucide="bike" class="w-4 h-4 text-slate-500"></i>
+          </div>
+          <div id="k-kpi-disewa" class="text-2xl sm:text-3xl font-extrabold text-slate-800 tabular-nums">0</div>
+          <p id="k-kpi-tersedia-sub" class="text-[11px] text-slate-500 mt-0.5">0 tersedia</p>
+        </div>
+        <div id="k-kpi-ktp-card" class="bg-amber-50 rounded-2xl border-2 border-amber-400 p-4 shadow-sm transition-colors">
+          <div class="flex items-center justify-between mb-1.5">
+            <span id="k-kpi-ktp-label" class="text-[11px] font-bold uppercase tracking-wider text-amber-800">KTP Masih Ditahan</span>
+            <i data-lucide="id-card" class="w-4 h-4 text-amber-700"></i>
+          </div>
+          <div id="k-kpi-ktp" class="text-2xl sm:text-3xl font-extrabold text-amber-900 tabular-nums">0</div>
+          <p id="k-kpi-ktp-sub" class="text-[11px] font-semibold text-amber-800 mt-0.5">Cek laci slot KTP</p>
+        </div>
+      </div>
+
+      <!-- Sub-tab Kasir -->
+      <div class="flex gap-2 border-b border-slate-200 pb-3">
+        <button onclick="switchKasirTab('transaksi')" id="ktab-transaksi" class="px-4 py-2.5 rounded-xl text-sm font-bold flex items-center gap-2 transition-all bg-slate-900 text-white shadow-sm">
+          <i data-lucide="clipboard-list" class="w-4 h-4"></i> Transaksi & Pantauan
+        </button>
+        <button onclick="switchKasirTab('lapor')" id="ktab-lapor" class="px-4 py-2.5 rounded-xl text-sm font-bold flex items-center gap-2 transition-all bg-white border border-slate-200 text-slate-600 hover:bg-slate-50">
+          <i data-lucide="wrench" class="w-4 h-4"></i> Lapor Sepeda Rusak
+        </button>
+      </div>
+
+      <!-- Sub-tab 1: Transaksi & Pantauan -->
+      <div id="kasir-tab-transaksi" class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        <!-- Left: Form Sewa Cepat -->
+        <div class="lg:col-span-5 bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+          <div class="px-5 py-4 border-b border-slate-100 bg-slate-50 flex items-center justify-between">
+            <div>
+              <h2 class="text-base font-bold text-slate-900">Form Sewa Cepat</h2>
+              <p class="text-xs text-slate-500">Tanpa input nama — pakai Slot KTP & tiket otomatis</p>
+            </div>
+            <span class="px-2.5 py-1 rounded-full text-[11px] font-bold bg-emerald-100 text-emerald-800">Toleransi 10m</span>
+          </div>
+
+          <div class="p-5 space-y-4">
+            <!-- Jenis Sepeda -->
+            <div>
+              <label class="block text-[11px] font-bold uppercase tracking-wider text-slate-600 mb-2">1. Jenis Sepeda</label>
+              <div id="k-jenis-list" class="space-y-2"></div>
+            </div>
+
+            <!-- Unit Tersedia -->
+            <div>
+              <div class="flex items-center justify-between mb-2">
+                <label class="text-[11px] font-bold uppercase tracking-wider text-slate-600">2. Pilih Unit Tersedia</label>
+                <span id="k-unit-badge" class="text-[11px] font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full">0 siap</span>
+              </div>
+              <div id="k-unit-list" class="flex flex-wrap gap-2"></div>
+            </div>
+
+            <!-- Durasi & Slot KTP -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div>
+                <label class="block text-[11px] font-bold uppercase tracking-wider text-slate-600 mb-2">3. Durasi Sewa</label>
+                <div class="grid grid-cols-4 gap-1.5">
+                  <button type="button" onclick="selectDuration(1)" data-dur="1" class="dur-btn py-2 rounded-lg border-2 text-xs font-bold">1j</button>
+                  <button type="button" onclick="selectDuration(2)" data-dur="2" class="dur-btn py-2 rounded-lg border-2 text-xs font-bold">2j</button>
+                  <button type="button" onclick="selectDuration(3)" data-dur="3" class="dur-btn py-2 rounded-lg border-2 text-xs font-bold">3j</button>
+                  <input type="number" id="k-custom-dur" min="1" max="24" placeholder=".." oninput="onCustomDuration(this.value)"
+                    class="w-full py-1.5 rounded-lg border-2 border-slate-200 text-center text-xs font-bold tabular-nums focus:outline-none focus:border-brand-600" title="Custom jam">
+                </div>
+              </div>
+              <div>
+                <label class="block text-[11px] font-bold uppercase tracking-wider text-slate-600 mb-2">4. Slot / Klip KTP</label>
+                <select id="k-slot-ktp" class="w-full py-2 px-3 rounded-lg border-2 border-slate-200 bg-white text-xs font-bold tabular-nums focus:outline-none focus:border-brand-600"></select>
+              </div>
+            </div>
+
+            <!-- Metode Bayar -->
+            <div>
+              <label class="block text-[11px] font-bold uppercase tracking-wider text-slate-600 mb-2">5. Metode Pembayaran</label>
+              <div class="grid grid-cols-2 gap-2.5">
+                <button type="button" onclick="selectPayment('Tunai')" id="pay-tunai" class="py-2.5 rounded-xl border-2 text-xs font-bold flex items-center justify-center gap-1.5">
+                  <i data-lucide="banknote" class="w-4 h-4"></i> Tunai
+                </button>
+                <button type="button" onclick="selectPayment('QRIS')" id="pay-qris" class="py-2.5 rounded-xl border-2 text-xs font-bold flex items-center justify-center gap-1.5">
+                  <i data-lucide="qr-code" class="w-4 h-4"></i> QRIS
+                </button>
+              </div>
+            </div>
+
+            <!-- Preview Box -->
+            <div class="bg-slate-50 rounded-xl border border-slate-200 p-3.5 space-y-2">
+              <div class="flex justify-between text-xs">
+                <span class="text-slate-600 font-medium">Estimasi Total Bayar</span>
+                <span id="k-prev-total" class="text-base font-extrabold text-brand-600 tabular-nums">Rp 20.000</span>
+              </div>
+              <div class="flex justify-between text-xs pt-2 border-t border-slate-200">
+                <span class="text-slate-600 font-medium">Jam Tenggat</span>
+                <span id="k-prev-due" class="font-bold text-slate-900 tabular-nums">--:-- WIB</span>
+              </div>
+              <label class="flex items-start gap-2.5 pt-2 border-t border-slate-200 cursor-pointer select-none">
+                <input type="checkbox" id="k-ktp-check" class="mt-0.5 w-4 h-4 rounded border-slate-300 text-brand-600 focus:ring-brand-500">
+                <span class="text-xs font-semibold text-slate-800">KTP sudah diterima & disimpan di slot</span>
+              </label>
+            </div>
+
+            <button type="button" onclick="createTicket()"
+              class="w-full py-3.5 rounded-xl bg-brand-600 hover:bg-brand-700 active:scale-[0.99] text-white font-bold text-sm shadow-sm flex items-center justify-center gap-2 transition-all">
+              <i data-lucide="ticket-plus" class="w-5 h-5"></i> Buat Tiket & Mulai Sewa
+            </button>
+          </div>
+        </div>
+
+        <!-- Right: Tabel Transaksi -->
+        <div class="lg:col-span-7 bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+          <div class="p-4 sm:p-5 border-b border-slate-100 space-y-3">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <h2 class="text-base font-bold text-slate-900">Pantauan Sewa & Slot KTP</h2>
+              <div class="relative w-full sm:w-64">
+                <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2"></i>
+                <input id="k-tx-search" oninput="renderKasirTable()" type="text" placeholder="Cari Tiket / Unit / Slot KTP..."
+                  class="w-full pl-9 pr-3 py-2 text-xs font-medium bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:bg-white focus:border-brand-600">
+              </div>
+            </div>
+            <div class="flex flex-wrap gap-1.5">
+              <button onclick="setKasirFilter('aktif')" id="kf-aktif" class="px-3 py-1.5 rounded-lg text-xs font-bold"></button>
+              <button onclick="setKasirFilter('urgent')" id="kf-urgent" class="px-3 py-1.5 rounded-lg text-xs font-bold"></button>
+              <button onclick="setKasirFilter('ktp')" id="kf-ktp" class="px-3 py-1.5 rounded-lg text-xs font-bold"></button>
+              <button onclick="setKasirFilter('riwayat')" id="kf-riwayat" class="px-3 py-1.5 rounded-lg text-xs font-bold"></button>
+            </div>
+          </div>
+
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse">
+              <thead>
+                <tr class="bg-slate-50 border-b border-slate-200 text-[10px] font-bold uppercase tracking-wider text-slate-500">
+                  <th class="px-3.5 py-3">Kode Tiket</th>
+                  <th class="px-3.5 py-3">Unit</th>
+                  <th class="px-3.5 py-3">Slot KTP</th>
+                  <th class="px-3.5 py-3">Tenggat</th>
+                  <th class="px-3.5 py-3">Sisa Waktu & Denda</th>
+                  <th class="px-3.5 py-3">KTP</th>
+                  <th class="px-3.5 py-3 text-right">Aksi</th>
+                </tr>
+              </thead>
+              <tbody id="k-tx-body" class="divide-y divide-slate-100 text-xs"></tbody>
+            </table>
+          </div>
+          <div id="k-tx-empty" class="hidden py-10 text-center text-xs text-slate-500">Tidak ada transaksi pada filter ini.</div>
+        </div>
+      </div>
+
+      <!-- Sub-tab 2: Kasir Lapor Sepeda Rusak -->
+      <div id="kasir-tab-lapor" class="hidden space-y-4">
+        <div class="bg-amber-50 border border-amber-200 rounded-2xl p-4 flex items-start gap-3">
+          <i data-lucide="info" class="w-5 h-5 text-amber-700 shrink-0 mt-0.5"></i>
+          <div class="text-xs text-amber-900">
+            <p class="font-bold">Fitur Tambahan Kasir: Lapor Kerusakan Cepat</p>
+            <p class="mt-0.5">Jika penyewa melaporkan masalah saat pengembalian, klik <strong>Lapor Rusak</strong> pada unit tersebut. Unit otomatis terkunci dari form sewa dan masuk ke antrean Teknisi atas nama Anda.</p>
+          </div>
+        </div>
+        <div id="k-lapor-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4"></div>
+      </div>
+    </main>
+
+    <!-- ============================================================== -->
+    <!-- DASHBOARD TEKNISI                                              -->
+    <!-- ============================================================== -->
+    <main id="view-teknisi" class="hidden flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+      <!-- Summary -->
+      <div class="grid grid-cols-3 gap-4">
+        <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm flex items-center justify-between">
+          <div>
+            <p class="text-[11px] font-bold uppercase tracking-wider text-slate-500">Tersedia</p>
+            <p id="t-kpi-tersedia" class="text-2xl sm:text-3xl font-extrabold text-emerald-600 tabular-nums">0</p>
+          </div>
+          <i data-lucide="check-circle-2" class="w-6 h-6 text-emerald-500"></i>
+        </div>
+        <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm flex items-center justify-between">
+          <div>
+            <p class="text-[11px] font-bold uppercase tracking-wider text-slate-500">Disewa</p>
+            <p id="t-kpi-disewa" class="text-2xl sm:text-3xl font-extrabold text-slate-700 tabular-nums">0</p>
+          </div>
+          <i data-lucide="clock" class="w-6 h-6 text-slate-400"></i>
+        </div>
+        <div class="bg-white rounded-2xl border-2 border-red-300 p-4 shadow-sm flex items-center justify-between">
+          <div>
+            <p class="text-[11px] font-bold uppercase tracking-wider text-red-600">Rusak / Antrean</p>
+            <p id="t-kpi-rusak" class="text-2xl sm:text-3xl font-extrabold text-red-600 tabular-nums">0</p>
+          </div>
+          <i data-lucide="alert-triangle" class="w-6 h-6 text-red-500"></i>
+        </div>
+      </div>
+
+      <!-- Sub-tab Teknisi -->
+      <div class="flex gap-2 border-b border-slate-200 pb-3">
+        <button onclick="switchTeknisiTab('antrean')" id="ttab-antrean" class="px-4 py-2.5 rounded-xl text-sm font-bold flex items-center gap-2 bg-slate-900 text-white">
+          <i data-lucide="wrench" class="w-4 h-4"></i> Antrean Perbaikan & Daftar Unit
+        </button>
+        <button onclick="switchTeknisiTab('riwayat')" id="ttab-riwayat" class="px-4 py-2.5 rounded-xl text-sm font-bold flex items-center gap-2 bg-white border border-slate-200 text-slate-600">
+          <i data-lucide="history" class="w-4 h-4"></i> Riwayat Perbaikan
+        </button>
+      </div>
+
+      <div id="teknisi-tab-antrean" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4"></div>
+
+      <div id="teknisi-tab-riwayat" class="hidden bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse">
+            <thead>
+              <tr class="bg-slate-50 border-b border-slate-200 text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                <th class="px-5 py-3">Unit</th>
+                <th class="px-5 py-3">Deskripsi Kerusakan</th>
+                <th class="px-5 py-3">Pelapor</th>
+                <th class="px-5 py-3">Tanggal Lapor</th>
+                <th class="px-5 py-3">Status</th>
+                <th class="px-5 py-3">Selesai</th>
+              </tr>
+            </thead>
+            <tbody id="t-history-body" class="divide-y divide-slate-100 text-xs"></tbody>
+          </table>
+        </div>
+      </div>
+    </main>
+
+    <!-- ============================================================== -->
+    <!-- DASHBOARD ADMIN (SIDEBAR KIRI)                                 -->
+    <!-- ============================================================== -->
+    <div id="view-admin" class="hidden flex-1 flex flex-col lg:flex-row max-w-7xl w-full mx-auto">
+      <!-- Sidebar -->
+      <aside id="admin-sidebar" class="no-print w-full lg:w-64 shrink-0 bg-white border-b lg:border-b-0 lg:border-r border-slate-200 p-4 flex lg:flex-col justify-between gap-2">
+        <nav class="flex lg:flex-col gap-1.5 overflow-x-auto w-full">
+          <button onclick="switchAdminTab('keuangan')" id="atab-keuangan" class="admin-nav-btn whitespace-nowrap flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl text-sm font-bold transition-all">
+            <i data-lucide="bar-chart-3" class="w-4 h-4"></i> Ringkasan Keuangan
+          </button>
+          <button onclick="switchAdminTab('sepeda')" id="atab-sepeda" class="admin-nav-btn whitespace-nowrap flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl text-sm font-bold transition-all">
+            <i data-lucide="bike" class="w-4 h-4"></i> Kelola Data Sepeda
+          </button>
+          <button onclick="switchAdminTab('user')" id="atab-user" class="admin-nav-btn whitespace-nowrap flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl text-sm font-bold transition-all">
+            <i data-lucide="users" class="w-4 h-4"></i> Kelola User
+          </button>
+          <button onclick="switchAdminTab('laporan')" id="atab-laporan" class="admin-nav-btn whitespace-nowrap flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl text-sm font-bold transition-all">
+            <i data-lucide="file-spreadsheet" class="w-4 h-4"></i> Laporan & Ekspor
+          </button>
+          <button onclick="switchAdminTab('audit')" id="atab-audit" class="admin-nav-btn whitespace-nowrap flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl text-sm font-bold transition-all">
+            <i data-lucide="shield-alert" class="w-4 h-4"></i> Audit Log
+          </button>
+        </nav>
+        <div class="hidden lg:block pt-4 border-t border-slate-100">
+          <button onclick="resetDemoData()" class="w-full flex items-center justify-center gap-2 px-3 py-2.5 rounded-xl border border-slate-200 hover:bg-red-50 hover:text-red-600 hover:border-red-200 text-xs font-bold text-slate-600 transition-all">
+            <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i> Reset Data Demo
+          </button>
+        </div>
+      </aside>
+
+      <!-- Admin Content -->
+      <main class="flex-1 p-4 sm:p-6 space-y-6 overflow-x-hidden">
+        <!-- Admin Tab 1: Keuangan -->
+        <div id="admin-tab-keuangan" class="space-y-6">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <h2 class="text-lg font-extrabold text-slate-900">Ringkasan Keuangan</h2>
+              <p class="text-xs text-slate-500">Omzet sewa, denda keterlambatan, dan performa jenis sepeda</p>
+            </div>
+            <div class="inline-flex bg-white p-1 rounded-xl border border-slate-200 shadow-sm">
+              <button onclick="setAdminRange('hari')" id="ar-hari" class="px-3 py-1.5 rounded-lg text-xs font-bold">Hari Ini</button>
+              <button onclick="setAdminRange('minggu')" id="ar-minggu" class="px-3 py-1.5 rounded-lg text-xs font-bold">7 Hari</button>
+              <button onclick="setAdminRange('bulan')" id="ar-bulan" class="px-3 py-1.5 rounded-lg text-xs font-bold">Bulan Ini</button>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+            <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
+              <p class="text-[11px] font-bold uppercase text-slate-500">Total Pendapatan</p>
+              <p id="a-kpi-rev" class="text-xl font-extrabold text-brand-600 tabular-nums mt-1.5">Rp 0</p>
+              <p id="a-kpi-denda" class="text-[11px] text-slate-500 mt-0.5">Termasuk denda Rp 0</p>
+            </div>
+            <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
+              <p class="text-[11px] font-bold uppercase text-slate-500">Total Transaksi</p>
+              <p id="a-kpi-tx" class="text-2xl font-extrabold text-slate-900 tabular-nums mt-1.5">0</p>
+              <p id="a-kpi-void" class="text-[11px] text-red-600 font-semibold mt-0.5">0 batal (void)</p>
+            </div>
+            <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
+              <p class="text-[11px] font-bold uppercase text-slate-500">Jenis Terlaris</p>
+              <p id="a-kpi-top" class="text-base font-extrabold text-slate-900 mt-1.5">-</p>
+              <p id="a-kpi-top-sub" class="text-[11px] text-emerald-600 font-semibold mt-0.5">0 pesanan</p>
+            </div>
+            <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
+              <p class="text-[11px] font-bold uppercase text-slate-500">Tunai vs QRIS</p>
+              <div class="mt-2 space-y-1 text-[11px] font-bold tabular-nums">
+                <div class="flex justify-between"><span class="text-slate-600">Tunai</span><span id="a-kpi-tunai">Rp 0</span></div>
+                <div class="w-full h-2 bg-slate-100 rounded-full overflow-hidden flex">
+                  <div id="a-bar-tunai" class="h-full bg-slate-700" style="width:50%"></div>
+                  <div id="a-bar-qris" class="h-full bg-brand-600" style="width:50%"></div>
+                </div>
+                <div class="flex justify-between"><span class="text-brand-600">QRIS</span><span id="a-kpi-qris">Rp 0</span></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
+            <h3 class="text-sm font-bold text-slate-900 mb-4">Jumlah Pesanan per Jenis Sepeda</h3>
+            <div class="relative h-64 w-full">
+              <canvas id="a-chart-canvas"></canvas>
+            </div>
+          </div>
+        </div>
+        <!-- Admin Tab 3: Kelola User (CRUD) -->
+        <div id="admin-tab-user" class="hidden space-y-4">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <h2 class="text-lg font-extrabold text-slate-900">Kelola User (Akun Staf)</h2>
+              <p class="text-xs text-slate-500">Tambah, edit, ubah password, atau hapus akun Admin, Kasir, dan Teknisi</p>
+            </div>
+            <button onclick="openUserModal()" class="px-4 py-2.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-xs font-bold flex items-center justify-center gap-1.5 shadow-sm">
+              <i data-lucide="user-plus" class="w-4 h-4"></i> Tambah User
+            </button>
+          </div>
+
+          <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+            <div class="overflow-x-auto">
+              <table class="w-full text-left border-collapse">
+                <thead>
+                  <tr class="bg-slate-50 border-b border-slate-200 text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                    <th class="px-5 py-3">Nama Lengkap</th>
+                    <th class="px-5 py-3">Username</th>
+                    <th class="px-5 py-3">Role</th>
+                    <th class="px-5 py-3 text-right">Aksi</th>
+                  </tr>
+                </thead>
+                <tbody id="a-users-body" class="divide-y divide-slate-100 text-sm"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <!-- Admin Tab 4: Laporan & Ekspor -->
+        <div id="admin-tab-laporan" class="hidden space-y-4">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <h2 class="text-lg font-extrabold text-slate-900">Laporan & Ekspor Transaksi</h2>
+              <p class="text-xs text-slate-500">Unduh pembukuan ke CSV (Excel) atau cetak laporan PDF</p>
+            </div>
+            <div class="no-print flex gap-2">
+              <button onclick="exportCSV()" class="px-3.5 py-2 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-xs font-bold flex items-center gap-1.5">
+                <i data-lucide="download" class="w-4 h-4"></i> Ekspor CSV (Excel)
+              </button>
+              <button onclick="printAdminReport()" class="px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold flex items-center gap-1.5">
+                <i data-lucide="printer" class="w-4 h-4"></i> Cetak / Simpan PDF
+              </button>
+            </div>
+          </div>
+
+          <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+            <div class="overflow-x-auto">
+              <table class="w-full text-left border-collapse">
+                <thead>
+                  <tr class="bg-slate-50 border-b border-slate-200 text-[10px] font-bold uppercase tracking-wider text-slate-500">
+                    <th class="px-4 py-3">Kode Tiket</th>
+                    <th class="px-4 py-3">Tanggal</th>
+                    <th class="px-4 py-3">Unit</th>
+                    <th class="px-4 py-3">Slot KTP</th>
+                    <th class="px-4 py-3">Durasi</th>
+                    <th class="px-4 py-3">Metode</th>
+                    <th class="px-4 py-3">Denda</th>
+                    <th class="px-4 py-3">Total</th>
+                    <th class="px-4 py-3">Status</th>
+                  </tr>
+                </thead>
+                <tbody id="a-report-body" class="divide-y divide-slate-100 text-xs"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <!-- Admin Tab 4: Audit Log -->
+        <div id="admin-tab-audit" class="hidden space-y-4">
+          <div>
+            <h2 class="text-lg font-extrabold text-slate-900">Audit Log Aktivitas</h2>
+            <p class="text-xs text-slate-500">Rekam jejak pembatalan (void), perpanjangan waktu, kerusakan, dan perubahan data sepeda</p>
+          </div>
+          <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+            <div class="overflow-x-auto">
+              <table class="w-full text-left border-collapse">
+                <thead>
+                  <tr class="bg-slate-50 border-b border-slate-200 text-[10px] font-bold uppercase tracking-wider text-slate-500">
+                    <th class="px-4 py-3">Waktu</th>
+                    <th class="px-4 py-3">Pelaku & Role</th>
+                    <th class="px-4 py-3">Aksi</th>
+                    <th class="px-4 py-3">Referensi</th>
+                    <th class="px-4 py-3">Keterangan / Alasan</th>
+                  </tr>
+                </thead>
+                <tbody id="a-audit-body" class="divide-y divide-slate-100 text-xs"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <!-- ================================================================ -->
+  <!-- MODALS                                                           -->
+  <!-- ================================================================ -->
+
+  <!-- Modal Struk Thermal -->
+  <div id="modal-receipt" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/60 p-4">
+    <div class="bg-white rounded-2xl max-w-xs w-full shadow-2xl overflow-hidden border border-slate-200">
+      <div id="thermal-receipt-area" class="p-5 font-mono text-xs text-slate-900 space-y-3">
+        <div class="text-center border-b border-dashed border-slate-400 pb-3">
+          <p class="text-base font-extrabold tracking-tight">RENTBIKE STAND</p>
+          <p class="text-[10px]">Bukti Tiket Penyewaan Sepeda</p>
+        </div>
+        <div class="text-center bg-slate-100 py-2 rounded">
+          <p class="text-[10px] uppercase">Kode Tiket</p>
+          <p id="rc-code" class="text-base font-extrabold tracking-wider">TKT-20261229-001</p>
+        </div>
+        <div class="space-y-1 border-b border-dashed border-slate-400 pb-3">
+          <div class="flex justify-between"><span>Unit</span><span id="rc-unit" class="font-bold">SPD-01</span></div>
+          <div class="flex justify-between"><span>Jenis</span><span id="rc-type">Sepeda Gunung</span></div>
+          <div class="flex justify-between"><span>Slot KTP</span><span id="rc-slot" class="font-bold">KTP-01</span></div>
+          <div class="flex justify-between"><span>Jam Mulai</span><span id="rc-start">--:--</span></div>
+          <div class="flex justify-between"><span>Jam Tenggat</span><span id="rc-due" class="font-bold">--:--</span></div>
+          <div class="flex justify-between"><span>Durasi</span><span id="rc-dur">1 Jam</span></div>
+          <div class="flex justify-between"><span>Metode</span><span id="rc-pay">Tunai</span></div>
+        </div>
+        <div class="flex justify-between text-sm font-extrabold">
+          <span>TOTAL BAYAR</span>
+          <span id="rc-total">Rp 20.000</span>
+        </div>
+        <p class="text-[10px] text-center text-slate-500 pt-1">Toleransi keterlambatan 10 menit. Simpan tiket ini untuk pengambilan KTP.</p>
+      </div>
+      <div class="p-3 bg-slate-50 border-t border-slate-200 grid grid-cols-2 gap-2">
+        <button onclick="closeModal('modal-receipt')" class="py-2 rounded-xl border border-slate-300 bg-white text-xs font-bold text-slate-700">Tutup</button>
+        <button onclick="printReceipt()" class="py-2 rounded-xl bg-slate-900 text-white text-xs font-bold flex items-center justify-center gap-1.5">
+          <i data-lucide="printer" class="w-3.5 h-3.5"></i> Cetak Tiket
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal Void Transaksi -->
+  <div id="modal-void" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/60 p-4">
+    <div class="bg-white rounded-2xl max-w-md w-full shadow-2xl overflow-hidden border border-slate-200">
+      <div class="px-5 py-4 bg-red-50 border-b border-red-100 flex items-center justify-between">
+        <h3 class="text-sm font-bold text-red-700 flex items-center gap-2"><i data-lucide="ban" class="w-4 h-4"></i> Batalkan (Void) Transaksi</h3>
+        <button onclick="closeModal('modal-void')" class="text-slate-400 hover:text-slate-600"><i data-lucide="x" class="w-5 h-5"></i></button>
+      </div>
+      <div class="p-5 space-y-3">
+        <p class="text-xs text-slate-600">Transaksi <strong id="void-ticket-label" class="text-slate-900"></strong> tidak akan dihapus, melainkan ditandai <strong>BATAL</strong> dan tercatat di Audit Log.</p>
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1">Alasan Pembatalan (Wajib)</label>
+          <textarea id="void-reason" rows="3" placeholder="Contoh: Salah pilih unit sepeda / penyewa batal sebelum berangkat..."
+            class="w-full p-3 text-xs border border-slate-300 rounded-xl focus:outline-none focus:border-red-500"></textarea>
+        </div>
+        <div class="flex justify-end gap-2 pt-2">
+          <button onclick="closeModal('modal-void')" class="px-4 py-2 rounded-xl border border-slate-300 text-xs font-bold text-slate-700">Batal</button>
+          <button onclick="confirmVoid()" class="px-4 py-2 rounded-xl bg-red-600 hover:bg-red-700 text-white text-xs font-bold">Konfirmasi Void</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal Lapor Kerusakan (Kasir & Teknisi) -->
+  <div id="modal-damage" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/60 p-4">
+    <div class="bg-white rounded-2xl max-w-md w-full shadow-2xl overflow-hidden border border-slate-200">
+      <div class="px-5 py-4 bg-red-50 border-b border-red-100 flex items-center justify-between">
+        <h3 class="text-sm font-bold text-red-700 flex items-center gap-2"><i data-lucide="alert-triangle" class="w-4 h-4"></i> Lapor Sepeda Rusak</h3>
+        <button onclick="closeModal('modal-damage')" class="text-slate-400 hover:text-slate-600"><i data-lucide="x" class="w-5 h-5"></i></button>
+      </div>
+      <div class="p-5 space-y-3">
+        <p class="text-xs text-slate-600">Unit: <strong id="dmg-unit-label" class="text-slate-900"></strong> (akan otomatis terkunci dari form sewa).</p>
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1">Deskripsi Kerusakan (Wajib)</label>
+          <textarea id="dmg-desc" rows="3" placeholder="Contoh: Rantai lepas, ban kempes, rem blong..."
+            class="w-full p-3 text-xs border border-slate-300 rounded-xl focus:outline-none focus:border-red-500"></textarea>
+        </div>
+        <div class="flex justify-end gap-2 pt-2">
+          <button onclick="closeModal('modal-damage')" class="px-4 py-2 rounded-xl border border-slate-300 text-xs font-bold text-slate-700">Batal</button>
+          <button onclick="confirmDamage()" class="px-4 py-2 rounded-xl bg-red-600 hover:bg-red-700 text-white text-xs font-bold">Simpan & Kunci Unit</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal CRUD Jenis Sepeda -->
+  <div id="modal-type" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/60 p-4">
+    <div class="bg-white rounded-2xl max-w-md w-full shadow-2xl overflow-hidden border border-slate-200">
+      <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
+        <h3 id="type-modal-title" class="text-sm font-bold text-slate-900">Tambah Jenis Sepeda</h3>
+        <button onclick="closeModal('modal-type')" class="text-slate-400 hover:text-slate-600"><i data-lucide="x" class="w-5 h-5"></i></button>
+      </div>
+      <form onsubmit="saveType(event)" class="p-5 space-y-3">
+        <input type="hidden" id="type-edit-id">
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1">Nama Jenis</label>
+          <input id="type-name" type="text" required class="w-full p-2.5 text-sm border border-slate-300 rounded-xl">
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">Tarif / Jam (Rp)</label>
+            <input id="type-price" type="number" min="1000" required class="w-full p-2.5 text-sm border border-slate-300 rounded-xl tabular-nums">
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">Denda / Jam (Rp)</label>
+            <input id="type-fine" type="number" min="0" required class="w-full p-2.5 text-sm border border-slate-300 rounded-xl tabular-nums">
+          </div>
+        </div>
+        <div class="flex justify-end gap-2 pt-2">
+          <button type="button" onclick="closeModal('modal-type')" class="px-4 py-2 rounded-xl border border-slate-300 text-xs font-bold text-slate-700">Batal</button>
+          <button type="submit" class="px-4 py-2 rounded-xl bg-brand-600 text-white text-xs font-bold">Simpan</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal CRUD Unit Sepeda -->
+  <div id="modal-unit" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/60 p-4">
+    <div class="bg-white rounded-2xl max-w-md w-full shadow-2xl overflow-hidden border border-slate-200">
+      <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
+        <h3 id="unit-modal-title" class="text-sm font-bold text-slate-900">Tambah Unit Sepeda</h3>
+        <button onclick="closeModal('modal-unit')" class="text-slate-400 hover:text-slate-600"><i data-lucide="x" class="w-5 h-5"></i></button>
+      </div>
+      <form onsubmit="saveUnit(event)" class="p-5 space-y-3">
+        <input type="hidden" id="unit-edit-oldcode">
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1">Kode Unit</label>
+          <input id="unit-code" type="text" required placeholder="Contoh: SPD-10" class="w-full p-2.5 text-sm border border-slate-300 rounded-xl uppercase">
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">Jenis Sepeda</label>
+            <select id="unit-type" class="w-full p-2.5 text-sm border border-slate-300 rounded-xl bg-white"></select>
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">Status</label>
+            <select id="unit-status" class="w-full p-2.5 text-sm border border-slate-300 rounded-xl bg-white">
+              <option value="tersedia">Tersedia</option>
+              <option value="disewa">Disewa</option>
+              <option value="rusak">Rusak</option>
+            </select>
+          </div>
+        </div>
+        <div class="flex justify-end gap-2 pt-2">
+          <button type="button" onclick="closeModal('modal-unit')" class="px-4 py-2 rounded-xl border border-slate-300 text-xs font-bold text-slate-700">Batal</button>
+          <button type="submit" class="px-4 py-2 rounded-xl bg-brand-600 text-white text-xs font-bold">Simpan</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal CRUD User -->
+  <div id="modal-user" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/60 p-4">
+    <div class="bg-white rounded-2xl max-w-md w-full shadow-2xl overflow-hidden border border-slate-200">
+      <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
+        <h3 id="user-modal-title" class="text-sm font-bold text-slate-900">Tambah User Baru</h3>
+        <button onclick="closeModal('modal-user')" class="text-slate-400 hover:text-slate-600"><i data-lucide="x" class="w-5 h-5"></i></button>
+      </div>
+      <form onsubmit="saveUser(event)" class="p-5 space-y-3">
+        <input type="hidden" id="user-edit-old">
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1">Nama Lengkap</label>
+          <input id="user-fullname" type="text" required placeholder="Contoh: Rina Kasir" class="w-full p-2.5 text-sm border border-slate-300 rounded-xl">
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1">Username</label>
+          <input id="user-username" type="text" required placeholder="Contoh: rina" class="w-full p-2.5 text-sm border border-slate-300 rounded-xl lowercase">
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1">Password <span id="user-pass-hint" class="text-[11px] font-normal text-slate-400"></span></label>
+          <input id="user-password" type="password" placeholder="Masukkan password" class="w-full p-2.5 text-sm border border-slate-300 rounded-xl">
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1">Role</label>
+          <select id="user-role" class="w-full p-2.5 text-sm border border-slate-300 rounded-xl bg-white">
+            <option value="kasir">Kasir</option>
+            <option value="teknisi">Teknisi</option>
+            <option value="admin">Admin</option>
+          </select>
+        </div>
+        <div class="flex justify-end gap-2 pt-2">
+          <button type="button" onclick="closeModal('modal-user')" class="px-4 py-2 rounded-xl border border-slate-300 text-xs font-bold text-slate-700">Batal</button>
+          <button type="submit" class="px-4 py-2 rounded-xl bg-brand-600 text-white text-xs font-bold">Simpan User</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Toast Container -->
+  <div id="toast-container" class="no-print fixed bottom-4 right-4 z-[60] flex flex-col gap-2 max-w-xs w-full pointer-events-none"></div>
+
+  <!-- ================================================================ -->
+  <!-- JAVASCRIPT                                                       -->
+  <!-- ================================================================ -->
+  <script>
+    const STORAGE_KEY = 'rentbike_stand_v3';
+    const DEFAULT_USERS = [
+      { username: 'kasir', password: '123', name: 'Budi Kasir', role: 'kasir' },
+      { username: 'teknisi', password: '123', name: 'Andi Teknisi', role: 'teknisi' },
+      { username: 'admin', password: '123', name: 'Siti Admin', role: 'admin' },
+    ];
+    const GRACE_MINUTES = 10;
+    let adminChartInstance = null;
+
+    function createInitialData() {
+      const now = Date.now();
+      const min = 60 * 1000;
+      return {
+        ticketCounter: 6,
+        users: JSON.parse(JSON.stringify(DEFAULT_USERS)),
+        bikeTypes: [
+          { id: 'gunung', name: 'Sepeda Gunung', price: 20000, finePerHour: 15000 },
+          { id: 'lipat', name: 'Sepeda Lipat', price: 15000, finePerHour: 10000 },
+          { id: 'listrik', name: 'Sepeda Listrik', price: 35000, finePerHour: 25000 },
+        ],
+        units: [
+          { code: 'SPD-01', typeId: 'gunung', status: 'disewa' },
+          { code: 'SPD-02', typeId: 'gunung', status: 'tersedia' },
+          { code: 'SPD-03', typeId: 'gunung', status: 'rusak' },
+          { code: 'SPD-04', typeId: 'lipat', status: 'disewa' },
+          { code: 'SPD-05', typeId: 'lipat', status: 'tersedia' },
+          { code: 'SPD-06', typeId: 'lipat', status: 'tersedia' },
+          { code: 'SPD-07', typeId: 'listrik', status: 'disewa' },
+          { code: 'SPD-08', typeId: 'listrik', status: 'tersedia' },
+          { code: 'SPD-09', typeId: 'listrik', status: 'rusak' },
+        ],
+        transactions: [
+          {
+            code: 'TKT-20261229-001', date: '29 Des 2026', unitCode: 'SPD-01', typeId: 'gunung',
+            slotKtp: 'KTP-01', startTime: now - 145 * min, dueTime: now - 25 * min, duration: 2,
+            total: 40000, fine: 0, payment: 'Tunai', ktpStatus: 'ditahan', status: 'berjalan', voidReason: ''
+          },
+          {
+            code: 'TKT-20261229-002', date: '29 Des 2026', unitCode: 'SPD-04', typeId: 'lipat',
+            slotKtp: 'KTP-02', startTime: now - 52 * min, dueTime: now + 8 * min, duration: 1,
+            total: 15000, fine: 0, payment: 'QRIS', ktpStatus: 'ditahan', status: 'berjalan', voidReason: ''
+          },
+          {
+            code: 'TKT-20261229-003', date: '29 Des 2026', unitCode: 'SPD-07', typeId: 'listrik',
+            slotKtp: 'KTP-03', startTime: now - 10 * min, dueTime: now + 50 * min, duration: 1,
+            total: 35000, fine: 0, payment: 'QRIS', ktpStatus: 'ditahan', status: 'berjalan', voidReason: ''
+          },
+          {
+            code: 'TKT-20261229-004', date: '29 Des 2026', unitCode: 'SPD-05', typeId: 'lipat',
+            slotKtp: 'KTP-04', startTime: now - 180 * min, dueTime: now - 60 * min, duration: 2,
+            total: 30000, fine: 0, payment: 'Tunai', ktpStatus: 'ditahan', status: 'selesai', voidReason: ''
+          },
+          {
+            code: 'TKT-20261229-005', date: '29 Des 2026', unitCode: 'SPD-02', typeId: 'gunung',
+            slotKtp: 'KTP-05', startTime: now - 220 * min, dueTime: now - 160 * min, duration: 1,
+            total: 20000, fine: 0, payment: 'Tunai', ktpStatus: 'dikembalikan', status: 'batal', voidReason: 'Penyewa salah pilih jenis sepeda sebelum berangkat'
+          }
+        ],
+        damages: [
+          {
+            id: 1, unitCode: 'SPD-03', desc: 'Rem belakang bunyi & kurang pakem saat dikembalikan',
+            reporterName: 'Budi Kasir', reporterRole: 'kasir', reportedAt: '29 Des 2026, 16:15',
+            status: 'rusak', completedAt: '-'
+          },
+          {
+            id: 2, unitCode: 'SPD-09', desc: 'Indikator baterai sepeda listrik kedip merah',
+            reporterName: 'Andi Teknisi', reporterRole: 'teknisi', reportedAt: '29 Des 2026, 14:40',
+            status: 'rusak', completedAt: '-'
+          }
+        ],
+        auditLogs: [
+          { time: '29 Des 2026, 16:15', actor: 'Budi Kasir (kasir)', action: 'LAPOR_RUSAK', ref: 'SPD-03', detail: 'Rem belakang bunyi & kurang pakem saat dikembalikan' },
+          { time: '29 Des 2026, 15:52', actor: 'Budi Kasir (kasir)', action: 'VOID_TRANSAKSI', ref: 'TKT-20261229-005', detail: 'Penyewa salah pilih jenis sepeda sebelum berangkat' }
+        ]
+      };
+    }
+
+    function loadDB() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (!Array.isArray(parsed.users) || parsed.users.length === 0) {
+            parsed.users = JSON.parse(JSON.stringify(DEFAULT_USERS));
+          }
+          return parsed;
+        }
+      } catch (e) {}
+      const init = createInitialData();
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(init));
+      return init;
+    }
+
+    function saveDB() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(db));
+    }
+
+    let db = loadDB();
+    let currentUser = null;
+    let selectedTypeId = db.bikeTypes[0]?.id || 'gunung';
+    let selectedUnitCode = '';
+    let selectedDuration = 1;
+    let selectedPayment = 'Tunai';
+    let kasirFilter = 'aktif';
+    let adminRange = 'hari';
+    let voidTargetCode = '';
+    let damageTargetUnit = '';
+
+    // ---------- HELPERS ----------
+    const rp = (n) => 'Rp ' + Number(n || 0).toLocaleString('id-ID');
+    const getType = (id) => db.bikeTypes.find(t => t.id === id) || { name: 'Unknown', price: 0, finePerHour: 0 };
+    const nowTimeStr = () => new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false }).replaceAll('.', ':');
+    const fmtTime = (ms) => new Date(ms).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', hour12: false }).replaceAll('.', ':') + ' WIB';
+    const fmtNowLog = () => new Date().toLocaleDateString('id-ID', { day: '2-digit', month: 'short', year: 'numeric' }) + ', ' + new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', hour12: false }).replaceAll('.', ':');
+
+    function addAudit(action, ref, detail) {
+      db.auditLogs.unshift({
+        time: fmtNowLog(),
+        actor: currentUser ? `${currentUser.name} (${currentUser.role})` : 'System',
+        action, ref, detail
+      });
+      saveDB();
+    }
+
+    function toast(msg, type = 'success') {
+      const c = document.getElementById('toast-container');
+      const el = document.createElement('div');
+      const cls = type === 'error' ? 'bg-red-600 border-red-300' : (type === 'warning' ? 'bg-amber-600 border-amber-300' : 'bg-slate-900 border-emerald-400');
+      el.className = `toast-enter pointer-events-auto text-white border-l-4 ${cls} px-4 py-3 rounded-xl shadow-lg text-xs font-semibold flex items-center gap-2`;
+      el.innerHTML = `<i data-lucide="${type === 'error' ? 'alert-circle' : (type === 'warning' ? 'alert-triangle' : 'check-circle-2')}" class="w-4 h-4 shrink-0"></i><span>${msg}</span>`;
+      c.appendChild(el);
+      lucide.createIcons({ root: el });
+      setTimeout(() => { el.style.opacity = '0'; setTimeout(() => el.remove(), 220); }, 3000);
+    }
+
+    function openModal(id) {
+      const m = document.getElementById(id);
+      m.classList.remove('hidden');
+      m.classList.add('flex');
+      lucide.createIcons({ root: m });
+    }
+    function closeModal(id) {
+      const m = document.getElementById(id);
+      m.classList.add('hidden');
+      m.classList.remove('flex');
+    }
+
+    function calcLateFee(tx) {
+      if (tx.status !== 'berjalan') return tx.fine || 0;
+      const lateMs = Date.now() - tx.dueTime;
+      const lateMin = Math.floor(lateMs / 60000);
+      if (lateMin <= GRACE_MINUTES) return 0;
+      const billableHours = Math.ceil((lateMin - GRACE_MINUTES) / 60);
+      return billableHours * getType(tx.typeId).finePerHour;
+    }
+
+    // ---------- LOGIN ----------
+    function togglePassword() {
+      const inp = document.getElementById('login-password');
+      const icon = document.getElementById('eye-icon');
+      const isPass = inp.type === 'password';
+      inp.type = isPass ? 'text' : 'password';
+      icon.setAttribute('data-lucide', isPass ? 'eye-off' : 'eye');
+      lucide.createIcons();
+    }
+
+    function fillDemoLogin(u, p) {
+      document.getElementById('login-username').value = u;
+      document.getElementById('login-password').value = p;
+      document.getElementById('login-error').classList.add('hidden');
+    }
+
+    function handleLogin(e) {
+      e.preventDefault();
+      const u = document.getElementById('login-username').value.trim().toLowerCase();
+      const p = document.getElementById('login-password').value;
+      const user = db.users.find(x => x.username.toLowerCase() === u && x.password === p);
+      if (!user) {
+        const err = document.getElementById('login-error');
+        err.textContent = 'Username atau password salah. Silakan gunakan akun demo atau akun yang dibuat Admin.';
+        err.classList.remove('hidden');
+        return;
+      }
+      currentUser = user;
+      document.getElementById('login-screen').classList.add('hidden');
+      document.getElementById('app-shell').classList.remove('hidden');
+      document.getElementById('header-user-name').textContent = user.name;
+      document.getElementById('header-user-role').textContent = user.role;
+      document.getElementById('header-role-subtitle').textContent = `Dashboard ${user.role}`;
+
+      ['kasir', 'teknisi', 'admin'].forEach(r => {
+        document.getElementById(`view-${r}`).classList.toggle('hidden', r !== user.role);
+      });
+
+      if (user.role === 'kasir') { switchKasirTab('transaksi'); renderKasirAll(); }
+      if (user.role === 'teknisi') { switchTeknisiTab('antrean'); renderTeknisi(); }
+      if (user.role === 'admin') { switchAdminTab('keuangan'); renderAdminAll(); }
+      lucide.createIcons();
+      toast(`Selamat datang, ${user.name}!`);
+    }
+
+    function logout() {
+      currentUser = null;
+      document.getElementById('app-shell').classList.add('hidden');
+      document.getElementById('login-screen').classList.remove('hidden');
+      document.getElementById('login-password').value = '';
+    }
+
+    // ---------- KASIR ----------
+    function switchKasirTab(tab) {
+      document.getElementById('kasir-tab-transaksi').classList.toggle('hidden', tab !== 'transaksi');
+      document.getElementById('kasir-tab-lapor').classList.toggle('hidden', tab !== 'lapor');
+      document.getElementById('ktab-transaksi').className = tab === 'transaksi'
+        ? 'px-4 py-2.5 rounded-xl text-sm font-bold flex items-center gap-2 bg-slate-900 text-white shadow-sm'
+        : 'px-4 py-2.5 rounded-xl text-sm font-bold flex items-center gap-2 bg-white border border-slate-200 text-slate-600 hover:bg-slate-50';
+      document.getElementById('ktab-lapor').className = tab === 'lapor'
+        ? 'px-4 py-2.5 rounded-xl text-sm font-bold flex items-center gap-2 bg-slate-900 text-white shadow-sm'
+        : 'px-4 py-2.5 rounded-xl text-sm font-bold flex items-center gap-2 bg-white border border-slate-200 text-slate-600 hover:bg-slate-50';
+      if (tab === 'lapor') renderKasirLaporGrid();
+      lucide.createIcons();
+    }
+
+    function renderKasirAll() {
+      // KPIs
+      const validTx = db.transactions.filter(t => t.status !== 'batal');
+      const rev = validTx.reduce((s, t) => s + t.total + (t.fine || 0), 0);
+      const disewa = db.units.filter(u => u.status === 'disewa').length;
+      const tersedia = db.units.filter(u => u.status === 'tersedia').length;
+      const ktpCount = db.transactions.filter(t => t.ktpStatus === 'ditahan').length;
+
+      document.getElementById('k-kpi-sewa').textContent = validTx.length;
+      document.getElementById('k-kpi-rev').textContent = rp(rev);
+      document.getElementById('k-kpi-disewa').textContent = disewa;
+      document.getElementById('k-kpi-tersedia-sub').textContent = `${tersedia} unit tersedia`;
+      document.getElementById('k-kpi-ktp').textContent = ktpCount;
+
+      const card = document.getElementById('k-kpi-ktp-card');
+      card.className = ktpCount > 0
+        ? 'bg-amber-50 rounded-2xl border-2 border-amber-400 p-4 shadow-sm transition-colors'
+        : 'bg-white rounded-2xl border border-slate-200 p-4 shadow-sm transition-colors';
+
+      // Jenis List
+      if (!db.bikeTypes.some(t => t.id === selectedTypeId) && db.bikeTypes[0]) selectedTypeId = db.bikeTypes[0].id;
+      document.getElementById('k-jenis-list').innerHTML = db.bikeTypes.map(t => {
+        const avail = db.units.filter(u => u.typeId === t.id && u.status === 'tersedia').length;
+        const active = selectedTypeId === t.id;
+        return `
+          <button type="button" onclick="selectType('${t.id}')"
+            class="w-full p-3 rounded-xl border-2 text-left flex items-center justify-between transition-all ${active ? 'border-brand-600 bg-emerald-50/70' : 'border-slate-200 hover:border-slate-300 bg-white'}">
+            <div>
+              <div class="text-sm font-bold ${active ? 'text-brand-700' : 'text-slate-900'}">${t.name}</div>
+              <div class="text-[11px] text-slate-500 font-semibold tabular-nums">${rp(t.price)}/jam • Denda ${rp(t.finePerHour)}/jam</div>
+            </div>
+            <span class="px-2 py-0.5 rounded-full text-[11px] font-bold ${avail > 0 ? 'bg-emerald-100 text-emerald-800' : 'bg-red-100 text-red-700'}">${avail} siap</span>
+          </button>`;
+      }).join('');
+
+      // Units
+      const typeUnits = db.units.filter(u => u.typeId === selectedTypeId);
+      const availUnits = typeUnits.filter(u => u.status === 'tersedia');
+      document.getElementById('k-unit-badge').textContent = `${availUnits.length} siap`;
+      if (!availUnits.some(u => u.code === selectedUnitCode)) selectedUnitCode = availUnits[0]?.code || '';
+
+      document.getElementById('k-unit-list').innerHTML = typeUnits.map(u => {
+        if (u.status === 'tersedia') {
+          const sel = u.code === selectedUnitCode;
+          return `<button type="button" onclick="selectUnit('${u.code}')" class="px-3 py-1.5 rounded-xl border-2 text-xs font-bold tabular-nums ${sel ? 'border-brand-600 bg-brand-600 text-white' : 'border-emerald-200 bg-emerald-50 text-emerald-800'}">${u.code}</button>`;
+        }
+        return `<button type="button" disabled class="px-3 py-1.5 rounded-xl border border-slate-200 bg-slate-100 text-slate-400 text-xs font-bold line-through cursor-not-allowed">${u.code} (${u.status})</button>`;
+      }).join('');
+
+      // Slot KTP auto-suggest first empty
+      const usedSlots = new Set(db.transactions.filter(t => t.ktpStatus === 'ditahan').map(t => t.slotKtp));
+      const slotSelect = document.getElementById('k-slot-ktp');
+      let firstFree = '';
+      slotSelect.innerHTML = Array.from({ length: 20 }, (_, i) => {
+        const s = `KTP-${String(i + 1).padStart(2, '0')}`;
+        const used = usedSlots.has(s);
+        if (!used && !firstFree) firstFree = s;
+        return `<option value="${s}" ${used ? 'disabled' : ''}>${s} ${used ? '(Terpakai)' : '(Kosong)'}</option>`;
+      }).join('');
+      if (firstFree) slotSelect.value = firstFree;
+
+      updateDurationButtons();
+      updatePaymentButtons();
+      updatePreview();
+      renderKasirTable();
+      lucide.createIcons();
+    }
+
+    function selectType(id) { selectedTypeId = id; selectedUnitCode = ''; renderKasirAll(); }
+    function selectUnit(code) { selectedUnitCode = code; renderKasirAll(); }
+    function selectDuration(h) { selectedDuration = h; document.getElementById('k-custom-dur').value = ''; updateDurationButtons(); updatePreview(); }
+    function onCustomDuration(v) { const n = parseInt(v, 10); if (n >= 1) { selectedDuration = n; updateDurationButtons(); updatePreview(); } }
+    function selectPayment(m) { selectedPayment = m; updatePaymentButtons(); }
+
+    function updateDurationButtons() {
+      document.querySelectorAll('.dur-btn').forEach(b => {
+        const act = parseInt(b.dataset.dur, 10) === selectedDuration && !document.getElementById('k-custom-dur').value;
+        b.className = `dur-btn py-2 rounded-lg border-2 text-xs font-bold ${act ? 'border-brand-600 bg-emerald-50 text-brand-700' : 'border-slate-200 text-slate-700'}`;
+      });
+    }
+    function updatePaymentButtons() {
+      ['Tunai', 'QRIS'].forEach(m => {
+        const act = m === selectedPayment;
+        document.getElementById(`pay-${m.toLowerCase()}`).className = `py-2.5 rounded-xl border-2 text-xs font-bold flex items-center justify-center gap-1.5 ${act ? 'border-brand-600 bg-emerald-50 text-brand-700' : 'border-slate-200 text-slate-600'}`;
+      });
+    }
+    function updatePreview() {
+      const t = getType(selectedTypeId);
+      document.getElementById('k-prev-total').textContent = rp(t.price * selectedDuration);
+      document.getElementById('k-prev-due').textContent = fmtTime(Date.now() + selectedDuration * 3600000);
+    }
+
+    function createTicket() {
+      if (!selectedUnitCode) return toast('Pilih unit sepeda yang tersedia!', 'warning');
+      if (!document.getElementById('k-ktp-check').checked) return toast('Centang konfirmasi KTP sudah diterima!', 'warning');
+
+      const slotKtp = document.getElementById('k-slot-ktp').value;
+      const unit = db.units.find(u => u.code === selectedUnitCode);
+      const t = getType(selectedTypeId);
+      const start = Date.now();
+      const due = start + selectedDuration * 3600000;
+      const code = `TKT-20261229-${String(db.ticketCounter++).padStart(3, '0')}`;
+      const total = t.price * selectedDuration;
+
+      unit.status = 'disewa';
+      const newTx = {
+        code, date: '29 Des 2026', unitCode: unit.code, typeId: t.id,
+        slotKtp, startTime: start, dueTime: due, duration: selectedDuration,
+        total, fine: 0, payment: selectedPayment, ktpStatus: 'ditahan', status: 'berjalan', voidReason: ''
+      };
+      db.transactions.unshift(newTx);
+      saveDB();
+
+      document.getElementById('k-ktp-check').checked = false;
+      renderKasirAll();
+      openReceiptModal(code);
+      toast(`Tiket ${code} berhasil dibuat (${slotKtp})`);
+    }
+
+    function openReceiptModal(code) {
+      const tx = db.transactions.find(x => x.code === code);
+      if (!tx) return;
+      document.getElementById('rc-code').textContent = tx.code;
+      document.getElementById('rc-unit').textContent = tx.unitCode;
+      document.getElementById('rc-type').textContent = getType(tx.typeId).name;
+      document.getElementById('rc-slot').textContent = tx.slotKtp;
+      document.getElementById('rc-start').textContent = fmtTime(tx.startTime);
+      document.getElementById('rc-due').textContent = fmtTime(tx.dueTime);
+      document.getElementById('rc-dur').textContent = `${tx.duration} Jam`;
+      document.getElementById('rc-pay').textContent = tx.payment;
+      document.getElementById('rc-total').textContent = rp(tx.total + (tx.fine || 0));
+      openModal('modal-receipt');
+    }
+
+    function printReceipt() {
+      document.body.className = 'font-sans antialiased min-h-screen print-mode-receipt';
+      window.print();
+      setTimeout(() => { document.body.className = 'font-sans antialiased min-h-screen'; }, 500);
+    }
+
+    function setKasirFilter(f) { kasirFilter = f; renderKasirTable(); }
+
+    function countdownMeta(tx) {
+      const diff = tx.dueTime - Date.now();
+      const absSec = Math.floor(Math.abs(diff) / 1000);
+      const m = Math.floor(absSec / 60);
+      const s = String(absSec % 60).padStart(2, '0');
+      const fine = calcLateFee(tx);
+      if (diff < 0) {
+        return { text: `Telat +${m}m ${s}d`, cls: 'bg-red-100 text-red-700 border border-red-200', fine };
+      }
+      if (diff <= 15 * 60000) {
+        return { text: `${m}m ${s}d lagi`, cls: 'bg-amber-100 text-amber-800 border border-amber-300', fine: 0 };
+      }
+      return { text: `${m}m ${s}d lagi`, cls: 'bg-emerald-100 text-emerald-800 border border-emerald-200', fine: 0 };
+    }
+
+    function renderKasirTable() {
+      const q = document.getElementById('k-tx-search').value.trim().toLowerCase();
+      const cAktif = db.transactions.filter(t => t.status === 'berjalan').length;
+      const cUrgent = db.transactions.filter(t => t.status === 'berjalan' && (t.dueTime - Date.now()) <= 15 * 60000).length;
+      const cKtp = db.transactions.filter(t => t.ktpStatus === 'ditahan').length;
+      const cRiwayat = db.transactions.filter(t => t.status !== 'berjalan').length;
+
+      const labels = {
+        aktif: `Semua Aktif (${cAktif})`,
+        urgent: `Segera Habis / Telat (${cUrgent})`,
+        ktp: `KTP Belum Kembali (${cKtp})`,
+        riwayat: `Riwayat Selesai/Batal (${cRiwayat})`
+      };
+      ['aktif', 'urgent', 'ktp', 'riwayat'].forEach(k => {
+        const b = document.getElementById(`kf-${k}`);
+        b.textContent = labels[k];
+        b.className = kasirFilter === k
+          ? 'px-3 py-1.5 rounded-lg text-xs font-bold bg-slate-900 text-white'
+          : 'px-3 py-1.5 rounded-lg text-xs font-bold bg-slate-100 text-slate-600 hover:bg-slate-200';
+      });
+
+      const list = db.transactions.filter(t => {
+        if (kasirFilter === 'aktif' && t.status !== 'berjalan') return false;
+        if (kasirFilter === 'urgent' && !(t.status === 'berjalan' && (t.dueTime - Date.now()) <= 15 * 60000)) return false;
+        if (kasirFilter === 'ktp' && t.ktpStatus !== 'ditahan') return false;
+        if (kasirFilter === 'riwayat' && t.status === 'berjalan') return false;
+        if (q && !t.code.toLowerCase().includes(q) && !t.unitCode.toLowerCase().includes(q) && !t.slotKtp.toLowerCase().includes(q)) return false;
+        return true;
+      });
+
+      const body = document.getElementById('k-tx-body');
+      document.getElementById('k-tx-empty').classList.toggle('hidden', list.length > 0);
+
+      body.innerHTML = list.map(tx => {
+        const meta = tx.status === 'berjalan' ? countdownMeta(tx) : null;
+        const statusCell = tx.status === 'berjalan'
+          ? `<div class="live-cd" data-code="${tx.code}">
+               <span class="inline-flex px-2 py-0.5 rounded-full text-[11px] font-bold tabular-nums whitespace-nowrap ${meta.cls}">${meta.text}</span>
+               ${meta.fine > 0 ? `<div class="text-[10px] font-bold text-red-600 mt-0.5">Est. Denda ${rp(meta.fine)}</div>` : ''}
+             </div>`
+          : (tx.status === 'batal'
+            ? `<span class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-red-100 text-red-700">Batal (Void)</span>`
+            : `<span class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-slate-100 text-slate-600">Selesai</span>${tx.fine > 0 ? `<div class="text-[10px] font-bold text-red-600 mt-0.5">Denda ${rp(tx.fine)}</div>` : ''}`);
+
+        const ktpBadge = tx.ktpStatus === 'ditahan'
+          ? `<span class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-amber-100 text-amber-800 whitespace-nowrap">Ditahan</span>`
+          : `<span class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-emerald-100 text-emerald-800 whitespace-nowrap">Kembali</span>`;
+
+        return `
+          <tr class="hover:bg-slate-50/80">
+            <td class="px-3.5 py-3">
+              <div class="font-bold text-slate-900 tabular-nums">${tx.code}</div>
+              <div class="text-[10px] text-slate-500">${tx.payment} • ${rp(tx.total)}</div>
+            </td>
+            <td class="px-3.5 py-3 font-bold text-slate-800 tabular-nums">${tx.unitCode}</td>
+            <td class="px-3.5 py-3"><span class="px-2 py-0.5 rounded bg-slate-100 border border-slate-200 font-bold text-slate-800 tabular-nums">${tx.slotKtp}</span></td>
+            <td class="px-3.5 py-3 font-semibold text-slate-700 tabular-nums whitespace-nowrap">${fmtTime(tx.dueTime)}</td>
+            <td class="px-3.5 py-3">${statusCell}</td>
+            <td class="px-3.5 py-3">${ktpBadge}</td>
+            <td class="px-3.5 py-3 text-right">
+              <div class="flex flex-wrap justify-end gap-1">
+                ${tx.status === 'berjalan' ? `<button onclick="extendRental('${tx.code}')" class="px-2 py-1 rounded bg-blue-50 text-blue-700 hover:bg-blue-100 text-[10px] font-bold">+1 Jam</button>` : ''}
+                <button onclick="openReceiptModal('${tx.code}')" class="px-2 py-1 rounded bg-slate-100 text-slate-700 hover:bg-slate-200 text-[10px] font-bold">Cetak</button>
+                ${tx.status === 'berjalan' ? `<button onclick="finishRental('${tx.code}')" class="px-2 py-1 rounded bg-brand-600 text-white hover:bg-brand-700 text-[10px] font-bold">Selesai</button>` : ''}
+                ${tx.ktpStatus === 'ditahan' ? `<button onclick="returnKtp('${tx.code}')" class="px-2 py-1 rounded bg-amber-500 text-white hover:bg-amber-600 text-[10px] font-bold">Kembali KTP</button>` : ''}
+                ${tx.status === 'berjalan' ? `<button onclick="openVoidModal('${tx.code}')" class="px-2 py-1 rounded bg-red-50 text-red-600 hover:bg-red-100 text-[10px] font-bold">Void</button>` : ''}
+              </div>
+            </td>
+          </tr>`;
+      }).join('');
+    }
+
+    function tickKasirCountdowns() {
+      if (!currentUser || currentUser.role !== 'kasir') return;
+      document.querySelectorAll('.live-cd').forEach(el => {
+        const tx = db.transactions.find(x => x.code === el.dataset.code);
+        if (!tx || tx.status !== 'berjalan') return;
+        const meta = countdownMeta(tx);
+        el.innerHTML = `<span class="inline-flex px-2 py-0.5 rounded-full text-[11px] font-bold tabular-nums whitespace-nowrap ${meta.cls}">${meta.text}</span>${meta.fine > 0 ? `<div class="text-[10px] font-bold text-red-600 mt-0.5">Est. Denda ${rp(meta.fine)}</div>` : ''}`;
+      });
+    }
+
+    function extendRental(code) {
+      const tx = db.transactions.find(x => x.code === code);
+      if (!tx) return;
+      const t = getType(tx.typeId);
+      tx.dueTime += 3600000;
+      tx.duration += 1;
+      tx.total += t.price;
+      addAudit('EXTEND_SEWA', code, `Perpanjang +1 jam (${tx.unitCode}), tambahan ${rp(t.price)}`);
+      renderKasirAll();
+      toast(`Tiket ${code} diperpanjang +1 jam.`);
+    }
+
+    function finishRental(code) {
+      const tx = db.transactions.find(x => x.code === code);
+      if (!tx) return;
+      const fine = calcLateFee(tx);
+      tx.fine = fine;
+      tx.status = 'selesai';
+      const u = db.units.find(x => x.code === tx.unitCode);
+      if (u && u.status === 'disewa') u.status = 'tersedia';
+      saveDB();
+      renderKasirAll();
+      toast(fine > 0 ? `Sewa ${tx.unitCode} selesai dengan denda ${rp(fine)}.` : `Sewa ${tx.unitCode} selesai. Unit kembali tersedia.`);
+    }
+
+    function returnKtp(code) {
+      const tx = db.transactions.find(x => x.code === code);
+      if (!tx) return;
+      tx.ktpStatus = 'dikembalikan';
+      saveDB();
+      renderKasirAll();
+      toast(`KTP di slot ${tx.slotKtp} (${code}) telah dikembalikan.`);
+    }
+
+    function openVoidModal(code) {
+      voidTargetCode = code;
+      document.getElementById('void-ticket-label').textContent = code;
+      document.getElementById('void-reason').value = '';
+      openModal('modal-void');
+    }
+
+    function confirmVoid() {
+      const reason = document.getElementById('void-reason').value.trim();
+      if (!reason) return toast('Alasan pembatalan wajib diisi!', 'warning');
+      const tx = db.transactions.find(x => x.code === voidTargetCode);
+      if (!tx) return;
+      tx.status = 'batal';
+      tx.voidReason = reason;
+      const u = db.units.find(x => x.code === tx.unitCode);
+      if (u && u.status === 'disewa') u.status = 'tersedia';
+      addAudit('VOID_TRANSAKSI', tx.code, reason);
+      closeModal('modal-void');
+      renderKasirAll();
+      toast(`Transaksi ${tx.code} dibatalkan (void).`, 'error');
+    }
+
+    function renderKasirLaporGrid() {
+      document.getElementById('k-lapor-grid').innerHTML = db.units.map(u => {
+        const t = getType(u.typeId);
+        const dmg = db.damages.find(d => d.unitCode === u.code && d.status === 'rusak');
+        const cls = u.status === 'rusak' ? 'border-2 border-red-300 bg-red-50/30' : 'border border-slate-200 bg-white';
+        return `
+          <div class="rounded-2xl p-4 shadow-sm flex flex-col justify-between gap-3 ${cls}">
+            <div class="flex items-start justify-between">
+              <div>
+                <h3 class="font-extrabold text-slate-900 tabular-nums">${u.code}</h3>
+                <p class="text-xs text-slate-500">${t.name}</p>
+              </div>
+              <span class="px-2 py-0.5 rounded-full text-[11px] font-bold ${u.status === 'rusak' ? 'bg-red-100 text-red-700' : (u.status === 'disewa' ? 'bg-slate-200 text-slate-700' : 'bg-emerald-100 text-emerald-800')}">${u.status}</span>
+            </div>
+            ${u.status === 'rusak' && dmg ? `<p class="text-xs text-red-800 bg-red-50 p-2 rounded-lg">"${dmg.desc}" — <span class="font-semibold">${dmg.reporterName}</span></p>` : ''}
+            ${u.status === 'tersedia' ? `<button onclick="openDamageModal('${u.code}')" class="w-full py-2 rounded-xl bg-red-50 hover:bg-red-100 border border-red-200 text-red-700 text-xs font-bold">Lapor Rusak</button>` : ''}
+          </div>`;
+      }).join('');
+    }
+
+    // ---------- DAMAGE MODAL (SHARED KASIR & TEKNISI) ----------
+    function openDamageModal(unitCode) {
+      damageTargetUnit = unitCode;
+      document.getElementById('dmg-unit-label').textContent = unitCode;
+      document.getElementById('dmg-desc').value = '';
+      openModal('modal-damage');
+    }
+
+    function confirmDamage() {
+      const desc = document.getElementById('dmg-desc').value.trim();
+      if (!desc) return toast('Deskripsi kerusakan wajib diisi!', 'warning');
+      const u = db.units.find(x => x.code === damageTargetUnit);
+      if (!u) return;
+      u.status = 'rusak';
+      db.damages.unshift({
+        id: Date.now(), unitCode: u.code, desc,
+        reporterName: currentUser.name, reporterRole: currentUser.role,
+        reportedAt: fmtNowLog(), status: 'rusak', completedAt: '-'
+      });
+      addAudit('LAPOR_RUSAK', u.code, desc);
+      closeModal('modal-damage');
+      if (currentUser.role === 'kasir') { renderKasirAll(); renderKasirLaporGrid(); }
+      if (currentUser.role === 'teknisi') renderTeknisi();
+      toast(`Unit ${u.code} ditandai RUSAK & dikunci dari sewa.`, 'error');
+    }
+
+    // ---------- TEKNISI ----------
+    function switchTeknisiTab(tab) {
+      document.getElementById('teknisi-tab-antrean').classList.toggle('hidden', tab !== 'antrean');
+      document.getElementById('teknisi-tab-riwayat').classList.toggle('hidden', tab !== 'riwayat');
+      document.getElementById('ttab-antrean').className = tab === 'antrean'
+        ? 'px-4 py-2.5 rounded-xl text-sm font-bold flex items-center gap-2 bg-slate-900 text-white'
+        : 'px-4 py-2.5 rounded-xl text-sm font-bold flex items-center gap-2 bg-white border border-slate-200 text-slate-600';
+      document.getElementById('ttab-riwayat').className = tab === 'riwayat'
+        ? 'px-4 py-2.5 rounded-xl text-sm font-bold flex items-center gap-2 bg-slate-900 text-white'
+        : 'px-4 py-2.5 rounded-xl text-sm font-bold flex items-center gap-2 bg-white border border-slate-200 text-slate-600';
+      renderTeknisi();
+    }
+
+    function renderTeknisi() {
+      document.getElementById('t-kpi-tersedia').textContent = db.units.filter(u => u.status === 'tersedia').length;
+      document.getElementById('t-kpi-disewa').textContent = db.units.filter(u => u.status === 'disewa').length;
+      document.getElementById('t-kpi-rusak').textContent = db.units.filter(u => u.status === 'rusak').length;
+
+      document.getElementById('teknisi-tab-antrean').innerHTML = db.units.map(u => {
+        const t = getType(u.typeId);
+        const dmg = db.damages.find(d => d.unitCode === u.code && d.status === 'rusak');
+        return `
+          <div class="bg-white rounded-2xl p-4 shadow-sm flex flex-col justify-between gap-3 ${u.status === 'rusak' ? 'border-2 border-red-400' : 'border border-slate-200'}">
+            <div class="flex justify-between items-start">
+              <div>
+                <h3 class="font-extrabold text-slate-900 tabular-nums">${u.code}</h3>
+                <p class="text-xs text-slate-500">${t.name}</p>
+              </div>
+              <span class="px-2 py-0.5 rounded-full text-[11px] font-bold ${u.status === 'rusak' ? 'bg-red-100 text-red-700' : (u.status === 'disewa' ? 'bg-slate-200 text-slate-700' : 'bg-emerald-100 text-emerald-800')}">${u.status}</span>
+            </div>
+            ${u.status === 'rusak' ? `
+              <div class="bg-red-50 border border-red-100 rounded-xl p-2.5 text-xs text-red-900 space-y-1">
+                <p class="font-bold">${dmg ? dmg.desc : 'Perlu pengecekan'}</p>
+                ${dmg ? `<p class="text-[11px] text-red-700">Pelapor: <strong>${dmg.reporterName}</strong> (${dmg.reporterRole}) • ${dmg.reportedAt}</p>` : ''}
+              </div>
+              <button onclick="finishRepair('${u.code}')" class="w-full py-2.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-xs font-bold">Selesai Diperbaiki</button>
+            ` : u.status === 'tersedia' ? `
+              <button onclick="openDamageModal('${u.code}')" class="w-full py-2 rounded-xl border border-red-200 bg-red-50 text-red-700 text-xs font-bold hover:bg-red-100">Lapor Rusak</button>
+            ` : `<div class="text-center text-xs text-slate-400 py-2 bg-slate-50 rounded-xl">Sedang disewa</div>`}
+          </div>`;
+      }).join('');
+
+      document.getElementById('t-history-body').innerHTML = db.damages.map(d => `
+        <tr class="hover:bg-slate-50">
+          <td class="px-5 py-3 font-bold tabular-nums">${d.unitCode}</td>
+          <td class="px-5 py-3">${d.desc}</td>
+          <td class="px-5 py-3 whitespace-nowrap">${d.reporterName} <span class="text-slate-400">(${d.reporterRole})</span></td>
+          <td class="px-5 py-3 text-slate-500 tabular-nums whitespace-nowrap">${d.reportedAt}</td>
+          <td class="px-5 py-3"><span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${d.status === 'rusak' ? 'bg-red-100 text-red-700' : 'bg-emerald-100 text-emerald-800'}">${d.status === 'rusak' ? 'Dalam Perbaikan' : 'Selesai'}</span></td>
+          <td class="px-5 py-3 text-slate-500 tabular-nums whitespace-nowrap">${d.completedAt}</td>
+        </tr>`).join('');
+      lucide.createIcons();
+    }
+
+    function finishRepair(code) {
+      const u = db.units.find(x => x.code === code);
+      if (u) u.status = 'tersedia';
+      const d = db.damages.find(x => x.unitCode === code && x.status === 'rusak');
+      if (d) { d.status = 'selesai'; d.completedAt = fmtNowLog(); }
+      addAudit('SELESAI_PERBAIKAN', code, 'Unit selesai diperbaiki dan kembali tersedia');
+      renderTeknisi();
+      toast(`Unit ${code} selesai diperbaiki & kembali tersedia.`);
+    }
+
+    // ---------- ADMIN ----------
+    function switchAdminTab(tab) {
+      ['keuangan', 'sepeda', 'user', 'laporan', 'audit'].forEach(t => {
+        document.getElementById(`admin-tab-${t}`).classList.toggle('hidden', t !== tab);
+        document.getElementById(`atab-${t}`).className = t === tab
+          ? 'admin-nav-btn whitespace-nowrap flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl text-sm font-bold bg-slate-900 text-white'
+          : 'admin-nav-btn whitespace-nowrap flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl text-sm font-bold text-slate-600 hover:bg-slate-100';
+      });
+      renderAdminAll();
+      lucide.createIcons();
+    }
+
+    function setAdminRange(r) { adminRange = r; renderAdminKeuangan(); }
+
+    function renderAdminAll() {
+      renderAdminKeuangan();
+      renderAdminSepeda();
+      renderAdminUsers();
+      renderAdminLaporan();
+      renderAdminAudit();
+    }
+
+    function renderAdminKeuangan() {
+      ['hari', 'minggu', 'bulan'].forEach(r => {
+        document.getElementById(`ar-${r}`).className = adminRange === r
+          ? 'px-3 py-1.5 rounded-lg text-xs font-bold bg-brand-600 text-white'
+          : 'px-3 py-1.5 rounded-lg text-xs font-bold text-slate-600 hover:bg-slate-100';
+      });
+      const mult = adminRange === 'hari' ? 1 : (adminRange === 'minggu' ? 6 : 24);
+      const valid = db.transactions.filter(t => t.status !== 'batal');
+      const voids = db.transactions.filter(t => t.status === 'batal').length * mult;
+      const rev = valid.reduce((s, t) => s + t.total + (t.fine || 0), 0) * mult;
+      const denda = valid.reduce((s, t) => s + (t.fine || 0), 0) * mult;
+      const tunai = valid.filter(t => t.payment === 'Tunai').reduce((s, t) => s + t.total + (t.fine || 0), 0) * mult;
+      const qris = rev - tunai;
+
+      document.getElementById('a-kpi-rev').textContent = rp(rev);
+      document.getElementById('a-kpi-denda').textContent = `Termasuk denda ${rp(denda)}`;
+      document.getElementById('a-kpi-tx').textContent = valid.length * mult;
+      document.getElementById('a-kpi-void').textContent = `${voids} batal (void)`;
+      document.getElementById('a-kpi-tunai').textContent = rp(tunai);
+      document.getElementById('a-kpi-qris').textContent = rp(qris);
+      const pct = rev > 0 ? Math.round((tunai / rev) * 100) : 50;
+      document.getElementById('a-bar-tunai').style.width = `${pct}%`;
+      document.getElementById('a-bar-qris').style.width = `${100 - pct}%`;
+
+      const counts = {};
+      db.bikeTypes.forEach(t => counts[t.id] = 0);
+      valid.forEach(t => { counts[t.typeId] = (counts[t.typeId] || 0) + mult; });
+      const entries = db.bikeTypes.map(t => ({ ...t, count: counts[t.id] || 0 })).sort((a, b) => b.count - a.count);
+
+      document.getElementById('a-kpi-top').textContent = entries[0]?.name || '-';
+      document.getElementById('a-kpi-top-sub').textContent = `${entries[0]?.count || 0} pesanan`;
+
+      const ctx = document.getElementById('a-chart-canvas');
+      if (ctx && typeof Chart !== 'undefined') {
+        if (adminChartInstance) adminChartInstance.destroy();
+        adminChartInstance = new Chart(ctx, {
+          type: 'bar',
+          data: {
+            labels: entries.map(e => e.name),
+            datasets: [{
+              label: 'Jumlah Pesanan',
+              data: entries.map(e => e.count),
+              backgroundColor: '#059669',
+              borderRadius: 8,
+              maxBarThickness: 56
+            }]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: { legend: { display: false } },
+            scales: {
+              y: { beginAtZero: true, ticks: { precision: 0 } },
+              x: { grid: { display: false } }
+            }
+          }
+        });
+      }
+    }
+
+    function renderAdminSepeda() {
+      document.getElementById('a-types-body').innerHTML = db.bikeTypes.map(t => `
+        <tr class="hover:bg-slate-50">
+          <td class="px-5 py-3 font-bold text-slate-900">${t.name}</td>
+          <td class="px-5 py-3 tabular-nums">${rp(t.price)}</td>
+          <td class="px-5 py-3 tabular-nums text-red-600 font-semibold">${rp(t.finePerHour)}</td>
+          <td class="px-5 py-3 text-right space-x-1">
+            <button onclick="openTypeModal('${t.id}')" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-xs font-bold">Edit</button>
+            <button onclick="deleteType('${t.id}')" class="px-2.5 py-1 rounded-lg bg-red-50 hover:bg-red-100 text-red-600 text-xs font-bold">Hapus</button>
+          </td>
+        </tr>`).join('');
+
+      document.getElementById('a-units-body').innerHTML = db.units.map(u => `
+        <tr class="hover:bg-slate-50">
+          <td class="px-5 py-3 font-bold tabular-nums">${u.code}</td>
+          <td class="px-5 py-3">${getType(u.typeId).name}</td>
+          <td class="px-5 py-3"><span class="px-2 py-0.5 rounded-full text-[11px] font-bold ${u.status === 'rusak' ? 'bg-red-100 text-red-700' : (u.status === 'disewa' ? 'bg-slate-200 text-slate-700' : 'bg-emerald-100 text-emerald-800')}">${u.status}</span></td>
+          <td class="px-5 py-3 text-right space-x-1">
+            <button onclick="openUnitModal('${u.code}')" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-xs font-bold">Edit</button>
+            <button onclick="deleteUnit('${u.code}')" class="px-2.5 py-1 rounded-lg bg-red-50 hover:bg-red-100 text-red-600 text-xs font-bold">Hapus</button>
+          </td>
+        </tr>`).join('');
+    }
+
+    function openTypeModal(id = '') {
+      document.getElementById('type-edit-id').value = id;
+      if (id) {
+        const t = getType(id);
+        document.getElementById('type-modal-title').textContent = 'Edit Jenis Sepeda';
+        document.getElementById('type-name').value = t.name;
+        document.getElementById('type-price').value = t.price;
+        document.getElementById('type-fine').value = t.finePerHour;
+      } else {
+        document.getElementById('type-modal-title').textContent = 'Tambah Jenis Sepeda';
+        document.getElementById('type-name').value = '';
+        document.getElementById('type-price').value = 20000;
+        document.getElementById('type-fine').value = 15000;
+      }
+      openModal('modal-type');
+    }
+
+    function saveType(e) {
+      e.preventDefault();
+      const id = document.getElementById('type-edit-id').value;
+      const name = document.getElementById('type-name').value.trim();
+      const price = parseInt(document.getElementById('type-price').value, 10);
+      const finePerHour = parseInt(document.getElementById('type-fine').value, 10);
+      if (id) {
+        const t = db.bikeTypes.find(x => x.id === id);
+        if (t) { t.name = name; t.price = price; t.finePerHour = finePerHour; }
+        addAudit('KELOLA_SEPEDA', id, `Edit jenis sepeda: ${name} (${rp(price)}/jam)`);
+      } else {
+        const newId = 'jns-' + Date.now();
+        db.bikeTypes.push({ id: newId, name, price, finePerHour });
+        addAudit('KELOLA_SEPEDA', newId, `Tambah jenis sepeda: ${name}`);
+      }
+      closeModal('modal-type');
+      renderAdminAll();
+      toast('Data jenis sepeda disimpan.');
+    }
+
+    function deleteType(id) {
+      if (db.units.some(u => u.typeId === id)) return toast('Tidak bisa hapus jenis yang masih memiliki unit!', 'warning');
+      db.bikeTypes = db.bikeTypes.filter(t => t.id !== id);
+      addAudit('KELOLA_SEPEDA', id, 'Hapus jenis sepeda');
+      renderAdminAll();
+      toast('Jenis sepeda dihapus.');
+    }
+
+    function openUnitModal(oldCode = '') {
+      document.getElementById('unit-edit-oldcode').value = oldCode;
+      document.getElementById('unit-type').innerHTML = db.bikeTypes.map(t => `<option value="${t.id}">${t.name}</option>`).join('');
+      if (oldCode) {
+        const u = db.units.find(x => x.code === oldCode);
+        document.getElementById('unit-modal-title').textContent = 'Edit Unit Sepeda';
+        document.getElementById('unit-code').value = u.code;
+        document.getElementById('unit-type').value = u.typeId;
+        document.getElementById('unit-status').value = u.status;
+      } else {
+        document.getElementById('unit-modal-title').textContent = 'Tambah Unit Sepeda';
+        document.getElementById('unit-code').value = `SPD-${String(db.units.length + 1).padStart(2, '0')}`;
+        document.getElementById('unit-status').value = 'tersedia';
+      }
+      openModal('modal-unit');
+    }
+
+    function saveUnit(e) {
+      e.preventDefault();
+      const oldCode = document.getElementById('unit-edit-oldcode').value;
+      const code = document.getElementById('unit-code').value.trim().toUpperCase();
+      const typeId = document.getElementById('unit-type').value;
+      const status = document.getElementById('unit-status').value;
+      if (oldCode) {
+        const u = db.units.find(x => x.code === oldCode);
+        if (u) { u.code = code; u.typeId = typeId; u.status = status; }
+        addAudit('KELOLA_SEPEDA', code, `Edit unit (${status})`);
+      } else {
+        if (db.units.some(x => x.code === code)) return toast('Kode unit sudah ada!', 'warning');
+        db.units.push({ code, typeId, status });
+        addAudit('KELOLA_SEPEDA', code, `Tambah unit baru (${getType(typeId).name})`);
+      }
+      closeModal('modal-unit');
+      renderAdminAll();
+      toast(`Unit ${code} disimpan.`);
+    }
+
+    function deleteUnit(code) {
+      db.units = db.units.filter(u => u.code !== code);
+      addAudit('KELOLA_SEPEDA', code, 'Hapus unit sepeda');
+      renderAdminAll();
+      toast(`Unit ${code} dihapus.`);
+    }
+
+    // ---------- ADMIN: KELOLA USER (CRUD) ----------
+    function renderAdminUsers() {
+      const roleBadge = {
+        admin: 'bg-purple-100 text-purple-800',
+        kasir: 'bg-emerald-100 text-emerald-800',
+        teknisi: 'bg-amber-100 text-amber-800'
+      };
+      document.getElementById('a-users-body').innerHTML = db.users.map(u => {
+        const isSelf = currentUser && currentUser.username === u.username;
+        return `
+          <tr class="hover:bg-slate-50">
+            <td class="px-5 py-3 font-bold text-slate-900">
+              ${u.name} ${isSelf ? '<span class="ml-1 text-[10px] px-2 py-0.5 rounded-full bg-slate-200 text-slate-700 font-bold">Sedang Login</span>' : ''}
+            </td>
+            <td class="px-5 py-3 font-mono text-xs text-slate-700">${u.username}</td>
+            <td class="px-5 py-3"><span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold uppercase ${roleBadge[u.role] || 'bg-slate-100 text-slate-700'}">${u.role}</span></td>
+            <td class="px-5 py-3 text-right space-x-1">
+              <button onclick="openUserModal('${u.username}')" class="px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-xs font-bold">Edit</button>
+              <button onclick="deleteUser('${u.username}')" ${isSelf ? 'disabled class="px-2.5 py-1.5 rounded-lg bg-slate-100 text-slate-300 text-xs font-bold cursor-not-allowed"' : 'class="px-2.5 py-1.5 rounded-lg bg-red-50 hover:bg-red-100 text-red-600 text-xs font-bold"'}>Hapus</button>
+            </td>
+          </tr>`;
+      }).join('');
+    }
+
+    function openUserModal(oldUsername = '') {
+      document.getElementById('user-edit-old').value = oldUsername;
+      const passInput = document.getElementById('user-password');
+      const hint = document.getElementById('user-pass-hint');
+      if (oldUsername) {
+        const u = db.users.find(x => x.username === oldUsername);
+        if (!u) return;
+        document.getElementById('user-modal-title').textContent = 'Edit User';
+        document.getElementById('user-fullname').value = u.name;
+        document.getElementById('user-username').value = u.username;
+        document.getElementById('user-role').value = u.role;
+        passInput.value = '';
+        passInput.required = false;
+        hint.textContent = '(kosongkan jika tidak diubah)';
+      } else {
+        document.getElementById('user-modal-title').textContent = 'Tambah User Baru';
+        document.getElementById('user-fullname').value = '';
+        document.getElementById('user-username').value = '';
+        document.getElementById('user-role').value = 'kasir';
+        passInput.value = '';
+        passInput.required = true;
+        hint.textContent = '(wajib diisi)';
+      }
+      openModal('modal-user');
+    }
+
+    function saveUser(e) {
+      e.preventDefault();
+      const oldUsername = document.getElementById('user-edit-old').value;
+      const name = document.getElementById('user-fullname').value.trim();
+      const username = document.getElementById('user-username').value.trim().toLowerCase();
+      const password = document.getElementById('user-password').value;
+      const role = document.getElementById('user-role').value;
+
+      if (!name || !username) return toast('Nama dan username wajib diisi!', 'warning');
+
+      if (oldUsername) {
+        if (username !== oldUsername && db.users.some(x => x.username === username)) {
+          return toast('Username sudah digunakan user lain!', 'warning');
+        }
+        const u = db.users.find(x => x.username === oldUsername);
+        if (!u) return;
+        u.name = name;
+        u.username = username;
+        u.role = role;
+        if (password) u.password = password;
+        if (currentUser && currentUser.username === oldUsername) {
+          currentUser.name = name;
+          currentUser.username = username;
+          currentUser.role = role;
+          document.getElementById('header-user-name').textContent = name;
+          document.getElementById('header-user-role').textContent = role;
+        }
+        addAudit('EDIT_USER', username, `Update user ${name} (role: ${role})${password ? ' + ubah password' : ''}`);
+        toast(`User ${username} berhasil diperbarui.`);
+      } else {
+        if (db.users.some(x => x.username === username)) {
+          return toast('Username sudah terdaftar!', 'warning');
+        }
+        if (!password) return toast('Password wajib diisi untuk user baru!', 'warning');
+        db.users.push({ username, password, name, role });
+        addAudit('TAMBAH_USER', username, `Tambah user baru: ${name} (role: ${role})`);
+        toast(`User ${username} berhasil ditambahkan.`);
+      }
+      closeModal('modal-user');
+      renderAdminUsers();
+      renderAdminAudit();
+    }
+
+    function deleteUser(username) {
+      if (currentUser && currentUser.username === username) {
+        return toast('Tidak bisa menghapus akun yang sedang login!', 'error');
+      }
+      const u = db.users.find(x => x.username === username);
+      if (!u) return;
+      db.users = db.users.filter(x => x.username !== username);
+      addAudit('HAPUS_USER', username, `Hapus user ${u.name} (role: ${u.role})`);
+      renderAdminUsers();
+      renderAdminAudit();
+      toast(`User ${username} berhasil dihapus.`);
+    }
+
+    function renderAdminLaporan() {
+      document.getElementById('a-report-body').innerHTML = db.transactions.map(t => `
+        <tr class="hover:bg-slate-50">
+          <td class="px-4 py-3 font-bold tabular-nums">${t.code}</td>
+          <td class="px-4 py-3 whitespace-nowrap">${t.date}</td>
+          <td class="px-4 py-3 font-semibold">${t.unitCode}</td>
+          <td class="px-4 py-3">${t.slotKtp}</td>
+          <td class="px-4 py-3">${t.duration} Jam</td>
+          <td class="px-4 py-3">${t.payment}</td>
+          <td class="px-4 py-3 tabular-nums text-red-600">${rp(t.fine || 0)}</td>
+          <td class="px-4 py-3 font-bold tabular-nums">${rp(t.total + (t.fine || 0))}</td>
+          <td class="px-4 py-3"><span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${t.status === 'batal' ? 'bg-red-100 text-red-700' : (t.status === 'selesai' ? 'bg-emerald-100 text-emerald-800' : 'bg-blue-100 text-blue-700')}">${t.status}</span></td>
+        </tr>`).join('');
+    }
+
+    function exportCSV() {
+      const headers = ['Kode Tiket', 'Tanggal', 'Unit', 'Slot KTP', 'Durasi (Jam)', 'Metode', 'Denda', 'Total', 'Status'];
+      const rows = db.transactions.map(t => [
+        t.code, t.date, t.unitCode, t.slotKtp, t.duration, t.payment, t.fine || 0, t.total + (t.fine || 0), t.status
+      ]);
+      const csv = [headers, ...rows].map(r => r.map(v => `"${String(v).replaceAll('"', '""')}"`).join(',')).join('\n');
+      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'laporan-rentbike-stand.csv';
+      a.click();
+      URL.revokeObjectURL(url);
+      toast('File CSV laporan berhasil diunduh!');
+    }
+
+    function printAdminReport() {
+      document.body.className = 'font-sans antialiased min-h-screen print-mode-report';
+      window.print();
+      setTimeout(() => { document.body.className = 'font-sans antialiased min-h-screen'; }, 500);
+    }
+
+    function renderAdminAudit() {
+      document.getElementById('a-audit-body').innerHTML = db.auditLogs.map(l => `
+        <tr class="hover:bg-slate-50">
+          <td class="px-4 py-3 text-slate-500 tabular-nums whitespace-nowrap">${l.time}</td>
+          <td class="px-4 py-3 font-semibold whitespace-nowrap">${l.actor}</td>
+          <td class="px-4 py-3"><span class="px-2 py-0.5 rounded bg-slate-100 text-slate-800 text-[10px] font-bold">${l.action}</span></td>
+          <td class="px-4 py-3 font-bold tabular-nums">${l.ref}</td>
+          <td class="px-4 py-3 text-slate-700">${l.detail}</td>
+        </tr>`).join('');
+    }
+
+    function resetDemoData() {
+      localStorage.removeItem(STORAGE_KEY);
+      db = createInitialData();
+      saveDB();
+      renderAdminAll();
+      toast('Data demo berhasil direset ke kondisi awal.');
+    }
+
+    // ---------- INIT ----------
+    window.addEventListener('DOMContentLoaded', () => {
+      setInterval(() => {
+        const el = document.getElementById('live-clock');
+        if (el) el.textContent = nowTimeStr();
+        tickKasirCountdowns();
+      }, 1000);
+      lucide.createIcons();
+    });
+  </script>
+</body>
+</html>
